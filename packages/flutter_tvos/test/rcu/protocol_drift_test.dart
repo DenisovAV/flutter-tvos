@@ -30,6 +30,14 @@ void main() {
       expect(TvRemoteProtocol.phaseClickEnd, 'click_e');
     });
 
+    test('key provenance wire values', () {
+      expect(TvRemoteProtocol.messageTypeKey, 'key');
+      expect(TvRemoteProtocol.keySourceSwipe, 'swipe');
+      expect(TvRemoteProtocol.keySourceClick, 'click');
+      expect(TvRemoteProtocol.keySourcePress, 'press');
+      expect(TvRemoteProtocol.keySourceMedia, 'media');
+    });
+
     test('configure dictionary keys', () {
       expect(TvRemoteProtocol.cfgShortSwipeThreshold, 'shortSwipeThreshold');
       expect(TvRemoteProtocol.cfgFastSwipeThreshold, 'fastSwipeThreshold');

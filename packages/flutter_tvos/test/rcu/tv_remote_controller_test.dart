@@ -953,4 +953,133 @@ void main() {
       expect(swipes.length, 1);
     });
   });
+
+  group('TvRemoteController key provenance', () {
+    /// Announce a key-down the way native does: the provenance message first,
+    /// which is the whole point — after the key event it would be too late,
+    /// `Focus.onKeyEvent` having already run.
+    Future<void> keyDown(LogicalKeyboardKey key, String source) => _sendTouch({
+          'type': 'key',
+          'logical': key.keyId,
+          'down': true,
+          'source': source,
+        });
+
+    Future<void> keyUp(LogicalKeyboardKey key) => _sendTouch({
+          'type': 'key',
+          'logical': key.keyId,
+          'down': false,
+        });
+
+    test('a clicked arrow and a swiped arrow are the same key, told apart by '
+        'source', () async {
+      final controller = TvRemoteController.instance;
+      controller.debugInit();
+
+      await keyDown(LogicalKeyboardKey.arrowRight, 'click');
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowRight),
+          TvKeySource.click);
+
+      await keyUp(LogicalKeyboardKey.arrowRight);
+      await keyDown(LogicalKeyboardKey.arrowRight, 'swipe');
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowRight),
+          TvKeySource.swipe);
+    });
+
+    test('every source arrives', () async {
+      final controller = TvRemoteController.instance;
+      controller.debugInit();
+
+      for (final (String wire, TvKeySource source) in <(String, TvKeySource)>[
+        ('swipe', TvKeySource.swipe),
+        ('click', TvKeySource.click),
+        ('press', TvKeySource.press),
+        ('media', TvKeySource.media),
+      ]) {
+        await keyDown(LogicalKeyboardKey.select, wire);
+        expect(controller.sourceOf(LogicalKeyboardKey.select), source,
+            reason: 'wire value "$wire"');
+        await keyUp(LogicalKeyboardKey.select);
+      }
+    });
+
+    test('the answer stands while the key is held and goes on the up',
+        () async {
+      final controller = TvRemoteController.instance;
+      controller.debugInit();
+
+      // Native sends nothing on a repeat, so a KeyRepeatEvent has to be
+      // answered from the entry the original down left behind.
+      await keyDown(LogicalKeyboardKey.arrowUp, 'swipe');
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowUp),
+          TvKeySource.swipe);
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowUp),
+          TvKeySource.swipe,
+          reason: 'reading it must not consume it: two listeners may ask');
+
+      await keyUp(LogicalKeyboardKey.arrowUp);
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowUp), isNull);
+    });
+
+    test('a key this plugin never announced is not attributed', () async {
+      final controller = TvRemoteController.instance;
+      controller.debugInit();
+
+      // An external keyboard's arrow does not pass through the remote plugin,
+      // so nothing precedes it. Answering with a stale source would be worse
+      // than answering nothing.
+      await keyDown(LogicalKeyboardKey.arrowLeft, 'swipe');
+      await keyUp(LogicalKeyboardKey.arrowLeft);
+
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowLeft), isNull);
+      expect(controller.sourceOf(LogicalKeyboardKey.keyA), isNull);
+    });
+
+    test('an unrecognised source answers null, not the previous hold',
+        () async {
+      final controller = TvRemoteController.instance;
+      controller.debugInit();
+
+      await keyDown(LogicalKeyboardKey.arrowDown, 'click');
+      // A newer engine naming a source this version of the package does not
+      // know: the honest answer is "cannot say".
+      await keyDown(LogicalKeyboardKey.arrowDown, 'dictation');
+
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowDown), isNull);
+    });
+
+    test('a malformed provenance message changes nothing', () async {
+      final controller = TvRemoteController.instance;
+      controller.debugInit();
+
+      await keyDown(LogicalKeyboardKey.arrowUp, 'press');
+      await _sendTouch({'type': 'key', 'down': true, 'source': 'swipe'});
+
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowUp),
+          TvKeySource.press);
+    });
+
+    test('provenance does not reach raw touch listeners', () async {
+      final events = <TvRemoteTouchEvent>[];
+      final controller = TvRemoteController.instance;
+      controller.addRawListener(events.add);
+      controller.debugInit();
+
+      await keyDown(LogicalKeyboardKey.arrowUp, 'swipe');
+
+      // It is not a touch and has no coordinates; delivering it as one would
+      // put a phantom event at (0, 0) through every consumer.
+      expect(events, isEmpty);
+    });
+
+    test('debugReset forgets what was held', () async {
+      final controller = TvRemoteController.instance;
+      controller.debugInit();
+
+      await keyDown(LogicalKeyboardKey.arrowUp, 'swipe');
+      controller.debugReset();
+
+      expect(controller.sourceOf(LogicalKeyboardKey.arrowUp), isNull);
+    });
+  });
 }

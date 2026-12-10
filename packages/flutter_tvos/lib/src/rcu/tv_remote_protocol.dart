@@ -56,6 +56,30 @@ abstract final class TvRemoteProtocol {
   static const String cfgKeyRepeatInitialDelayMs = 'keyRepeatInitialDelayMs';
   static const String cfgKeyRepeatIntervalMs = 'keyRepeatIntervalMs';
 
+  // ---- Key provenance (native → Dart) ----
+
+  /// Message type naming where a synthesised key came from. Sent immediately
+  /// *before* the key itself on a key-down, and again on the matching key-up
+  /// with `down: false` and no source. Carries `logical` (the
+  /// `LogicalKeyboardKey` id) and `down`.
+  ///
+  /// Repeats send nothing: the entry stands until the up. See
+  /// [TvRemoteController.sourceOf].
+  static const String messageTypeKey = 'key';
+
+  /// A swipe across the touch surface.
+  static const String keySourceSwipe = 'swipe';
+
+  /// A click of the touch surface, pressed in.
+  static const String keySourceClick = 'click';
+
+  /// A physical button: the outer ring, Menu, Play/Pause.
+  static const String keySourcePress = 'press';
+
+  /// Not the remote — Siri, Control Centre or the Now Playing controls,
+  /// which arrive natively as `MPRemoteCommand`.
+  static const String keySourceMedia = 'media';
+
   // ---- Method names ----
 
   /// Single supported method on the button channel today.
