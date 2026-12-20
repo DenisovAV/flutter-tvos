@@ -43,5 +43,6 @@ export 'src/rcu/swipe_detector.dart' show SwipeEvent;
 export 'src/rcu/tv_direction.dart' show SwipeDirection, TvDirection;
 export 'src/rcu/tv_key_filter.dart' show TvKeyFilter;
 export 'src/rcu/tv_keys.dart' show TvKeys;
+export 'src/focus/tv_focus.dart' show TvFocus;
 export 'src/tvos_title_safe.dart'
     show TvOSRemoveTitleSafePadding, kTvOSTitleSafeInsets;

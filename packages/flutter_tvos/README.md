@@ -762,6 +762,52 @@ process. A condition that can change while the app runs does not belong in this
 position: the two branches build different subtree roots, so flipping one would
 unmount everything below.
 
+## Flutter's focus under a screen reader
+
+With VoiceOver or Switch Control running, the tvOS focus engine moves the cursor
+to the widget it is reading — and Flutter's own focus does not follow. Select
+arrives as a key, and a key activates whatever Flutter focused, so the viewer
+hears one widget announced and activates another. Measured on an Apple TV 4K
+running tvOS 27.2.1: a swipe moved the cursor from the first button to the third
+while Flutter's focus stayed on the first, and Select pressed the first.
+
+Wrap a focusable widget in `TvFocus` and Flutter focuses it when the platform
+does:
+
+```dart
+TvFocus(child: ElevatedButton(onPressed: play, child: const Text('Play')))
+```
+
+Pass `focusNode` when the widget already has one, and the guesswork goes away:
+
+```dart
+TvFocus(
+  focusNode: node,
+  child: ElevatedButton(focusNode: node, onPressed: play, child: const Text('Play')),
+)
+```
+
+Three things are worth knowing before reaching for it.
+
+It does nothing while no screen reader runs. The engine dispatches the focus
+action only then, because otherwise the remote's arrow keys already own Flutter's
+focus and two owners for one gesture is worse than none.
+
+It merges the child's semantics into one node. That is the only placement where
+the handler lands on the node the focus engine names, so it is not optional. A
+button was one node already; a tile built from an image, a title and a subtitle
+will be read as one item instead of three.
+
+It is not for text fields. `TextField` registers a focus handler of its own that
+opens an editing session, so the engine never sends the action to a field's node:
+a cursor passing over a search box must not cost the viewer the screen to the
+system keyboard. A field on a TV takes focus when the viewer clicks it.
+
+`TvFocus` exists because the framework's own `Focus` widget registers that
+handler on every platform except `TargetPlatform.iOS`, which is what tvOS reports
+itself as. If that exclusion is lifted upstream, the wrapper stops being
+necessary and a plain `Focus` will do.
+
 ## API Reference
 
 | Property | Type | Description |
